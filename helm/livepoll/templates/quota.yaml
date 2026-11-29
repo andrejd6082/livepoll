@@ -1,0 +1,22 @@
+{{- if .Values.quota.enabled }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: livepoll-quota
+  labels:
+    {{- include "livepoll.labels" . | nindent 4 }}
+spec:
+  hard:
+    {{- toYaml .Values.quota.hard | nindent 4 }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: livepoll-limits
+  labels:
+    {{- include "livepoll.labels" . | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      {{- toYaml .Values.quota.containerDefaults | nindent 6 }}
+{{- end }}
