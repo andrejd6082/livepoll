@@ -1,0 +1,70 @@
+# vote: the Flask voting page. 2 replicas, spread over different nodes, so one
+# pod or node can die and voting keeps working.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vote
+  namespace: livepoll
+  labels:
+    app: vote
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vote
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1         # start 1 new pod first...
+      maxUnavailable: 0   # ...and never drop below 2 ready pods: zero downtime
+  template:
+    metadata:
+      labels:
+        app: vote
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: vote
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534   # "nobody", the same user as in vote/Dockerfile
+      containers:
+        - name: vote
+          image: livepoll/vote:dev
+          imagePullPolicy: IfNotPresent   # use the image loaded with k3d image import
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: livepoll-config
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+          # Ready = can reach Redis (/healthz pings Redis). Not ready -> no traffic.
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 5
+          # Alive = the web server answers. Restart the pod if it hangs.
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6   # 60 s: a short Redis outage does not restart vote
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vote
+  namespace: livepoll
+spec:
+  selector:
+    app: vote
+  ports:
+    - port: 80
+      targetPort: 8080

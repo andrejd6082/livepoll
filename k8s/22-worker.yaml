@@ -1,0 +1,37 @@
+# worker: moves votes from Redis to PostgreSQL. It has no web server, so no
+# Service and no HTTP probe. If it crashes, Kubernetes restarts it; if it loses
+# the database it reconnects by itself (see worker/worker.py).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: livepoll
+  labels:
+    app: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534   # "nobody", the same user as in worker/Dockerfile
+      containers:
+        - name: worker
+          image: livepoll/worker:dev
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: livepoll-config
+            - secretRef:
+                name: livepoll-db
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false

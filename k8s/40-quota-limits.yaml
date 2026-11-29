@@ -1,0 +1,32 @@
+# ResourceQuota: a ceiling for the WHOLE namespace. If the total would go over it,
+# Kubernetes refuses to create the new pod. Sized so the vote HPA (Matej) can still
+# grow vote to 10 replicas.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: livepoll-quota
+  namespace: livepoll
+spec:
+  hard:
+    pods: "25"
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "8"
+    limits.memory: 5Gi
+    persistentvolumeclaims: "5"
+    requests.storage: 10Gi
+---
+# LimitRange: rules PER CONTAINER. A container that does not say how much CPU/RAM
+# it needs gets these defaults (a quota requires every pod to have them), and no
+# single container may ask for more than "max".
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: livepoll-limits
+  namespace: livepoll
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 50m, memory: 64Mi }
+      default: { cpu: 200m, memory: 128Mi }
+      max: { cpu: "1", memory: 1Gi }

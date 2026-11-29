@@ -1,0 +1,58 @@
+# Database backup (shared task with Andrej C.): every night at 02:00 a CronJob runs
+# pg_dump and saves a .sql file on its own volume. The last 7 backups are kept.
+# Run one now:  kubectl create job backup-now --from=cronjob/db-backup -n livepoll
+# Restore steps are in k8s/README.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-backups
+  namespace: livepoll
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+  namespace: livepoll
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: pg-dump
+              image: postgres:16-alpine
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - secretRef:
+                    name: livepoll-db
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  FILE=/backups/votes-$(date +%Y%m%d-%H%M%S).sql
+                  PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists > "$FILE"
+                  echo "Saved $FILE ($(wc -c < "$FILE") bytes)"
+                  ls -1t /backups/votes-*.sql | tail -n +8 | xargs -r rm --
+                  ls -lh /backups
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 200m, memory: 256Mi }
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: db-backups
