@@ -1,0 +1,7 @@
+LivePoll is installed in namespace {{ .Release.Namespace }} (revision {{ .Release.Revision }}).
+
+  Vote:    http://{{ .Values.ingress.voteHost }}
+  Results: http://{{ .Values.ingress.resultHost }}
+
+Watch the pods start:   kubectl get pods -n {{ .Release.Namespace }} -o wide -w
+Release history:        helm history {{ .Release.Name }} -n {{ .Release.Namespace }}

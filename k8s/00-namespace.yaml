@@ -1,0 +1,8 @@
+# Everything for LivePoll lives in its own namespace, so it can be listed,
+# limited (quota) and deleted as one group:  kubectl get all -n livepoll
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: livepoll
+  labels:
+    app.kubernetes.io/part-of: livepoll

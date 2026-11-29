@@ -1,0 +1,50 @@
+# Redis: the queue between vote and worker. One replica, no disk:
+# votes only wait here for a moment before the worker stores them in PostgreSQL.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: livepoll
+  labels:
+    app: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 6379
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 6379
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+# ClusterIP Service: only reachable inside the cluster, at the name "redis".
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: livepoll
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379

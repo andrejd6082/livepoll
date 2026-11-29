@@ -1,0 +1,45 @@
+# A read-only user for the livepoll namespace (RBAC = role-based access control).
+# "viewer" can look at everything (pods, logs, deployments...) but cannot change,
+# delete or exec into anything, and cannot read Secrets (the DB password).
+# Test it:  kubectl auth can-i delete pods -n livepoll --as=system:serviceaccount:livepoll:viewer
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: viewer
+  namespace: livepoll
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: livepoll-readonly
+  namespace: livepoll
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, endpoints, configmaps, persistentvolumeclaims, events]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viewer-readonly
+  namespace: livepoll
+subjects:
+  - kind: ServiceAccount
+    name: viewer
+    namespace: livepoll
+roleRef:
+  kind: Role
+  name: livepoll-readonly
+  apiGroup: rbac.authorization.k8s.io

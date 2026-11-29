@@ -1,0 +1,13 @@
+# Settings that are NOT secret. The pods read them as environment variables.
+# The database user and password are NOT here: they are in the Secret
+# "livepoll-db", created from your .env file (see k8s/README.md, step 3).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: livepoll-config
+  namespace: livepoll
+data:
+  OPTION_A: "Docker"
+  OPTION_B: "Kubernetes"
+  REDIS_HOST: "redis"   # name of the Redis Service
+  DB_HOST: "db"         # name of the PostgreSQL Service

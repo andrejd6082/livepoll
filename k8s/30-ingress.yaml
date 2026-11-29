@@ -1,0 +1,33 @@
+# Ingress: one entry point (port 80 on your laptop -> k3d load balancer -> Traefik,
+# the ingress controller built into k3s) that sends each host name to its Service.
+#   http://vote.localhost   -> Service vote
+#   http://result.localhost -> Service result
+# Browsers resolve *.localhost to 127.0.0.1 by themselves, so no hosts-file edit.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: livepoll
+  namespace: livepoll
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: vote.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vote
+                port:
+                  number: 80
+    - host: result.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: result
+                port:
+                  number: 80

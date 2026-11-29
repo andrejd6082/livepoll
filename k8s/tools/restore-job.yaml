@@ -1,0 +1,51 @@
+# Restore the database from a backup made by the db-backup CronJob.
+# It is in k8s/tools/ so "kubectl apply -f k8s/" does NOT run it by accident.
+#
+# 1. See which backups exist:   kubectl logs -n livepoll job/backup-now
+# 2. Put the file name below (BACKUP_FILE), or leave "latest".
+# 3. Run it:                    kubectl apply -f k8s/tools/restore-job.yaml
+# 4. Check:                     kubectl logs -n livepoll job/db-restore
+# 5. Clean up afterwards:       kubectl delete -f k8s/tools/restore-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-restore
+  namespace: livepoll
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: psql
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: livepoll-db
+          env:
+            - name: BACKUP_FILE
+              value: latest
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              if [ "$BACKUP_FILE" = "latest" ]; then
+                FILE=$(ls -1t /backups/votes-*.sql | head -n 1)
+              else
+                FILE=/backups/$BACKUP_FILE
+              fi
+              echo "Restoring $FILE"
+              PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$FILE"
+              echo "Restore finished"
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 256Mi }
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: db-backups

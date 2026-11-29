@@ -1,0 +1,98 @@
+# Default settings for the LivePoll chart. Change any of them without editing the
+# templates, for example:
+#   helm upgrade livepoll ./helm/livepoll -n livepoll --set vote.image.tag=v2
+#   helm upgrade livepoll ./helm/livepoll -n livepoll --set options.a=Cats --set options.b=Dogs
+
+options:
+  a: Docker
+  b: Kubernetes
+
+vote:
+  replicas: 2
+  image:
+    repository: livepoll/vote
+    tag: dev
+    pullPolicy: IfNotPresent
+  resources:
+    requests: { cpu: 100m, memory: 96Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+
+result:
+  replicas: 1   # keep 1: Socket.IO would need sticky sessions with more
+  image:
+    repository: livepoll/result
+    tag: dev
+    pullPolicy: IfNotPresent
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 300m, memory: 256Mi }
+
+worker:
+  replicas: 1
+  image:
+    repository: livepoll/worker
+    tag: dev
+    pullPolicy: IfNotPresent
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+redis:
+  image:
+    repository: redis
+    tag: 7-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests: { cpu: 50m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+
+db:
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  storage: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  auth:
+    # Name of a Secret with POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB.
+    # Create it from your .env (never commit passwords):
+    #   kubectl create secret generic livepoll-db --from-env-file=.env -n livepoll
+    existingSecret: livepoll-db
+    # Only used when existingSecret is "": the chart then creates the Secret itself
+    # and you must pass the password:  --set db.auth.password=...
+    username: livepoll
+    password: ""
+    database: votes
+
+ingress:
+  enabled: true
+  className: traefik
+  voteHost: vote.localhost
+  resultHost: result.localhost
+
+quota:
+  enabled: true
+  hard:
+    pods: "25"
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "8"
+    limits.memory: 5Gi
+    persistentvolumeclaims: "5"
+    requests.storage: 10Gi
+  containerDefaults:
+    defaultRequest: { cpu: 50m, memory: 64Mi }
+    default: { cpu: 200m, memory: 128Mi }
+    max: { cpu: "1", memory: 1Gi }
+
+readonlyUser:
+  enabled: true
+  name: viewer
+
+backup:
+  enabled: true
+  schedule: "0 2 * * *"   # every night at 02:00
+  keep: 7                 # number of backup files to keep
+  storage: 1Gi

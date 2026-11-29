@@ -1,0 +1,6 @@
+apiVersion: v2
+name: livepoll
+description: UACS LivePoll - real-time voting app (vote, result, worker, Redis, PostgreSQL)
+type: application
+version: 0.1.0        # version of the chart itself
+appVersion: "dev"     # default image tag of the app
