@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UACS LivePoll results</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0;
+           min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    h1 { font-size: 2rem; }
+    .row { display: flex; gap: 4vw; width: min(900px, 92vw); }
+    .card { flex: 1; text-align: center; padding: 2rem 1rem; border-radius: 16px; }
+    .a { background: #1e3a8a; } .b { background: #831843; }
+    .pct { font-size: 4.5rem; font-weight: 700; }
+    .name { font-size: 1.5rem; }
+    .bar { width: min(900px, 92vw); height: 18px; background: #831843; border-radius: 9px; margin-top: 2rem; overflow: hidden; }
+    .bar div { height: 100%; background: #2563eb; width: 50%; transition: width .5s; }
+    footer { margin-top: 1.5rem; color: #64748b; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <h1>Live results</h1>
+  <div class="row">
+    <div class="card a"><div class="name" id="nameA">A</div><div class="pct" id="pctA">50%</div><div id="cntA">0 votes</div></div>
+    <div class="card b"><div class="name" id="nameB">B</div><div class="pct" id="pctB">50%</div><div id="cntB">0 votes</div></div>
+  </div>
+  <div class="bar"><div id="barA"></div></div>
+  <footer><span id="total">0</span> votes total · served by <span id="host">-</span></footer>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    io().on("totals", (t) => {
+      const total = t.a + t.b;
+      const pa = total ? Math.round((t.a / total) * 100) : 50;
+      $("nameA").textContent = t.optionA; $("nameB").textContent = t.optionB;
+      $("pctA").textContent = pa + "%"; $("pctB").textContent = (100 - pa) + "%";
+      $("cntA").textContent = t.a + " votes"; $("cntB").textContent = t.b + " votes";
+      $("barA").style.width = pa + "%";
+      $("total").textContent = total; $("host").textContent = t.host;
+    });
+  </script>
+</body>
+</html>

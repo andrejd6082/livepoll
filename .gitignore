@@ -1,0 +1,8 @@
+.env
+node_modules/
+__pycache__/
+*.pyc
+.vagrant/
+.DS_Store
+.vscode/
+*.log

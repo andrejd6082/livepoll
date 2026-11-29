@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UACS LivePoll</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc;
+           display: flex; min-height: 100vh; margin: 0; align-items: center; justify-content: center; }
+    main { width: min(420px, 92vw); text-align: center; }
+    h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+    p.q { color: #94a3b8; margin-top: 0; }
+    button { width: 100%; padding: 1.1rem; margin: .5rem 0; font-size: 1.2rem; border: 0;
+             border-radius: 12px; cursor: pointer; color: #fff; }
+    .a { background: #2563eb; } .b { background: #db2777; }
+    button.chosen { outline: 4px solid #facc15; }
+    .thanks { color: #facc15; min-height: 1.5rem; }
+    footer { margin-top: 2rem; font-size: .8rem; color: #64748b; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>UACS LivePoll</h1>
+  <p class="q">Which do you prefer?</p>
+  <form method="post">
+    <button class="a {% if vote == 'a' %}chosen{% endif %}" name="vote" value="a">{{ option_a }}</button>
+    <button class="b {% if vote == 'b' %}chosen{% endif %}" name="vote" value="b">{{ option_b }}</button>
+  </form>
+  <p class="thanks">{% if vote %}Vote counted. You can change it any time.{% endif %}</p>
+  <footer>Served by {{ hostname }}</footer>
+</main>
+</body>
+</html>
