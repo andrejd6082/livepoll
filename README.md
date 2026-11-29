@@ -27,7 +27,7 @@ The audience votes from their phones and the results update live on the projecto
 Requirements: Docker Desktop (or Docker Engine) and Git.
 
 ```bash
-git clone https://github.com/andrejdimit/livepoll.git
+git clone https://github.com/andrejd6082/livepoll.git
 cd livepoll
 cp .env.example .env          # local passwords; .env is never committed
 docker compose up --build
