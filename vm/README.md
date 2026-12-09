@@ -1,4 +1,4 @@
-# LivePoll on virtual machines (Vagrant + VirtualBox)
+# LivePoll on virtual machines (Vagrant + VirtualBox or VMware Workstation)
 
 Owner: Andrej Cvetkovski. Three VMs from one `Vagrantfile`. This is the baseline that the
 Docker and Kubernetes numbers are compared against (see [COMPARISON.md](COMPARISON.md)).
@@ -25,10 +25,20 @@ vm/
 
 1. Check that virtualization is on: Task Manager → Performance → CPU → "Virtualization: Enabled".
    If it is off, enable Intel VT-x / AMD-V (SVM) in the BIOS.
-2. Install the tools (PowerShell, then restart the laptop):
-   ```powershell
-   winget install Oracle.VirtualBox Hashicorp.Vagrant Git.Git Docker.DockerDesktop
-   ```
+2. Install the tools (PowerShell, then restart the laptop). Pick **one** hypervisor:
+   - **VirtualBox**:
+     ```powershell
+     winget install Oracle.VirtualBox Hashicorp.Vagrant Git.Git Docker.DockerDesktop
+     ```
+   - **VMware Workstation** (already installed): Vagrant, plus the VMware plugin and its helper service
+     ([Vagrant VMware Utility](https://developer.hashicorp.com/vagrant/install/vmware) MSI):
+     ```powershell
+     winget install Hashicorp.Vagrant Git.Git Docker.DockerDesktop
+     # install vagrant-vmware-utility_<ver>_windows_amd64.msi from releases.hashicorp.com/vagrant-vmware-utility
+     vagrant plugin install vagrant-vmware-desktop
+     ```
+   The `Vagrantfile` has both providers. Vagrant uses the first one that is installed (VirtualBox,
+   then VMware). To pick one explicitly: `vagrant up --provider vmware_desktop`.
 3. Start:
    ```powershell
    git clone https://github.com/andrejd6082/livepoll.git
@@ -61,6 +71,21 @@ vagrant destroy -f             # delete all 3 VMs
 - **"VERR_VMX_NO_VMX" / "VT-x is not available"**: virtualization is off in the BIOS.
 - **Host-only network error on `vagrant up`**: VirtualBox → File → Tools → Network Manager → check that
   the host-only adapter is 192.168.56.1/24, or run `vagrant reload`.
+- **VMware: VMs have no internet (`Temporary failure resolving ...` during provisioning), or
+  `VMware NAT Service` keeps stopping**: check that no VMware network uses the same subnet as your
+  Wi-Fi. Our laptop's Wi-Fi was 192.168.88.0/24 with the router at 192.168.88.1, and VMware's
+  unused VMnet1 had taken 192.168.88.1 too, so NAT/DNS traffic for the router never left the PC and
+  `vmnat.exe` crashed. Fix (admin PowerShell), then `vagrant destroy -f; vagrant up`:
+  ```powershell
+  Disable-NetAdapter -Name "VMware Network Adapter VMnet1" -Confirm:$false   # LivePoll uses VMnet8 + VMnet2 only
+  Restart-Service "VMware NAT Service" -Force
+  ```
+  (Or move VMnet1 to another subnet in VMware → Edit → Virtual Network Editor.)
+- **VMware: `Timed out while waiting for the machine to boot`**: the Vagrantfile already avoids this
+  by SSHing straight to the VM's IP (`ssh_info_public`) instead of VMware's 127.0.0.1:2222 forward.
+- **VMware: browser can't reach 192.168.56.10**: the host side of the private network needs
+  192.168.56.1. If `ipconfig` shows 169.254.x.x for VMnet2, run (admin):
+  `netsh interface ip set address name="VMware Network Adapter VMnet2" static 192.168.56.1 255.255.255.0`
 - **`$'\r': command not found`** inside a VM: a script was checked out with Windows line endings.
   `.gitattributes` forces LF. Run `git rm --cached -r . ; git reset --hard` to re-checkout.
 - **Port in use / app not reachable**: `vagrant ssh web -c "systemctl status vote result"`.
@@ -97,6 +122,12 @@ vagrant ssh web -c "sudo pkill -f gunicorn; sleep 3; systemctl status vote --no-
   VBoxManage metrics query livepoll-web CPU/Load/User,RAM/Usage/Used,Guest/RAM/Usage/Free
   ```
   (If `VBoxManage` is not on PATH: `& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" ...`)
+- **VMware Workstation**: the VMs appear in the Library as `livepoll-web/app/db` (File → Scan for Virtual
+  Machines → `vm\.vagrant` if they are missing). Each running VM is one `vmware-vmx.exe` process in
+  Task Manager, which is the host-side RAM/CPU of that VM. Command line:
+  ```powershell
+  & "C:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe" list
+  ```
 
 ## 4. Snapshots (presentation demo)
 
@@ -148,7 +179,7 @@ the same time and keeping the last 7. That makes the two easy to compare. See [C
 cd vm
 .\measure.ps1 -FirstRun    # time of a first vagrant up (destroys the VMs first!), then RAM/disk/metrics
 .\measure.ps1 -Restart     # time of vagrant up after vagrant halt
-.\measure.ps1              # only RAM per VM (free -m), biggest processes, disk size, VBoxManage metrics
+.\measure.ps1              # only RAM per VM (free -m), biggest processes, disk size, host metrics
 ```
 
 Each run writes `vm/results/measurements-<date>.md`. Copy the numbers into [COMPARISON.md](COMPARISON.md).
