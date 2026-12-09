@@ -4,13 +4,13 @@ Paste into the report and replace every `__` with a measured number from `vm/res
 
 ---
 
-## X. Virtual machines (Vagrant + VirtualBox)
+## X. Virtual machines (Vagrant + VMware Workstation)
 
 **Goal.** Before containerising LivePoll we deployed it the traditional way, on virtual machines,
 so that every Docker and Kubernetes number has a baseline to be compared against.
 
-**Design.** One `Vagrantfile` (`vm/Vagrantfile`) creates three Ubuntu 24.04 VMs in VirtualBox, each with
-1 GB of RAM and 1 vCPU, on a private host-only network:
+**Design.** One `Vagrantfile` (`vm/Vagrantfile`) creates three Ubuntu 24.04 VMs in VMware Workstation 25
+(the same file also works with VirtualBox), each with 1 GB of RAM and 1 vCPU, on a private host-only network:
 
 | VM | IP | Services |
 | --- | --- | --- |
@@ -25,26 +25,34 @@ unit with `Restart=always`. A single `vagrant up` gives a working application at
 http://192.168.56.10:8080. The VMs find each other by name through `/etc/hosts`, which plays the role
 of Docker's and Kubernetes' built-in DNS. Passwords are read from the same `.env` file that Docker uses.
 
-*[Screenshot: VirtualBox Manager with the LivePoll group and the 3 running VMs]*
-*[Screenshot: vote page served by host "web" at 192.168.56.10:8080]*
+*[Screenshot: VMware Workstation library with livepoll-web, livepoll-app, livepoll-db running]*
+*[Screenshot: results page at 192.168.56.10:8081, "served by web"]*
+
+**Problems on the way.** On our laptop the VMs first had no internet and `vagrant up` timed out. The cause
+was VMware's unused VMnet1 network: it used the same subnet as the home Wi-Fi (192.168.88.0/24) and had
+taken the router's address, 192.168.88.1, so the NAT service's traffic to the router never left the PC and
+`vmnat.exe` kept crashing. Disabling VMnet1 fixed it. We also made Vagrant SSH straight to each VM's IP
+instead of through VMware's port forward. Both fixes are in `vm/README.md` → Troubleshooting.
 
 **Administration and monitoring.** Inside a VM, the processes are monitored with `top`/`htop`,
-`ps aux`, `systemctl status`, `journalctl -u vote -f` and `vmstat 1`. From the host we used the
-VirtualBox performance graphs and `VBoxManage metrics`. When the gunicorn process is killed, systemd
-restarts it in about __ s. This is the VM equivalent of Kubernetes restarting a pod.
+`ps aux`, `systemctl status`, `journalctl -u vote -f` and `vmstat 1`. From the host, each VM is one
+`vmware-vmx.exe` process in Task Manager. The three together use ≈3.9 GB of host RAM, although
+inside the VMs only 1181 MB is in use. When the gunicorn process is killed, systemd restarts it and the
+page answers again after 3.4 s. This is the VM equivalent of Kubernetes restarting a pod.
 
-*[Screenshot: htop on web, systemctl status vote, VirtualBox performance graph]*
+*[Screenshot: htop on web, systemctl status vote, Task Manager with 3 vmware-vmx.exe]*
 
-**Snapshots.** `vagrant snapshot save web before-change` saved the VM state. We then broke the
+**Snapshots.** `vagrant snapshot save web before-change` saved the VM state (134 s). We then broke the
 application by deleting the vote service, and `vagrant snapshot restore web before-change` brought the whole VM
-back in __ s. Snapshots are a strong rollback tool, but they work at the level of the whole machine.
+back in 59 s. Snapshots are a strong rollback tool, but they work at the level of the whole machine.
 A snapshot is several GB, while in Docker a rollback only needs the previous image tag.
 
 *[Screenshot: snapshot list + app broken + app working after restore]*
 
 **Database backup.** Cron on the db VM runs `pg_dump` every night at 02:00 and keeps the last 7 dumps
 in `/var/backups/livepoll`. The restore was tested with `livepoll-backup-test`: it takes a backup,
-deletes all votes, restores the dump and checks the vote count matches (output: `RESTORE OK`).
+deletes all votes, restores the dump and checks the vote count matches. With 10 votes it went
+10 → 0 → 10 and printed `RESTORE OK`.
 
 *[Screenshot: livepoll-backup-test output]*
 
@@ -52,17 +60,18 @@ deletes all votes, restores the dump and checks the vote count matches (output: 
 
 *(table from COMPARISON.md with the measured numbers)*
 
-**Startup.** Creating the three VMs took __ min the first time and __ s on a restart. Docker Compose
+**Startup.** Creating the three VMs took 7.9 min the first time and 254 s on a restart. Docker Compose
 started the same application in __ s, and Kubernetes in __ s. A VM boots a whole operating system,
 while a container only starts a process on an already running kernel.
 
-**Resources.** The VMs reserve 3 GB of RAM no matter what the app needs and actually use __ MB,
-of which only about __ MB is the application itself. The rest is three copies of the Linux kernel,
-systemd, cron and so on. The five containers use __ MB in total. On disk the VMs take __ GB,
+**Resources.** The VMs reserve 3 GB of RAM no matter what the app needs and actually use 1181 MB
+(≈3.9 GB on the host), of which only about 300 MB is the application itself (node, gunicorn, worker,
+Redis, PostgreSQL). The rest is three copies of the Linux kernel,
+systemd, cron and so on. The five containers use __ MB in total. On disk the VMs take 3.0 GB (+2.3 GB box),
 compared with __ MB for the Docker images.
 
 **Scaling and recovery.** Another vote instance on VMs means another VM (`vagrant up` of a new
-machine, __ min) plus a load balancer that we would have to configure ourselves. In Docker it is
+machine, ≈2.5 min) plus a load balancer that we would have to configure ourselves. In Docker it is
 `--scale`, and Kubernetes does it automatically with the HPA in __ s. All three restart a crashed
 process: systemd on the VMs, the restart policy in Docker, and the kubelet in Kubernetes.
 
@@ -84,10 +93,10 @@ __× faster and use __× less RAM. VMs remain the right layer underneath, and in
 
 | Time | Show | Say |
 | --- | --- | --- |
-| 0:00 | VirtualBox Manager, LivePoll group with 3 running VMs | "One Vagrantfile, three VMs, 1 GB each: web, app, db." |
+| 0:00 | VMware Workstation, 3 running livepoll-* VMs | "One Vagrantfile, three VMs, 1 GB each: web, app, db." |
 | 0:30 | Browser at 192.168.56.10:8080, vote, results page at :8081 | "The app is served from the web VM, and the hostname on the page proves it." |
 | 1:00 | `vagrant ssh web` → `systemctl status vote`, `journalctl -u vote -f` while voting | "Every service is a systemd unit. This is how VMs are administered." |
-| 1:30 | Snapshot demo: break vote → page fails → `vagrant snapshot restore` → page works | "Rollback of a whole machine in __ seconds." |
+| 1:30 | Snapshot demo: break vote → page fails → `vagrant snapshot restore` → page works | "Rollback of a whole machine in 59 seconds." |
 | 2:15 | COMPARISON.md table | "VMs vs containers: __ vs __ seconds to start, __ vs __ MB RAM, __ GB vs __ MB on disk." |
 | 2:50 | | "Hand-over to the next layer." |
 
