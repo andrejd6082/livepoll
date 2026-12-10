@@ -1,0 +1,27 @@
+# HorizontalPodAutoscaler for vote: adds pods when they are busy, removes them when idle.
+# Use this file with the plain manifests (k8s/). The Helm chart has its own copy
+# (helm/livepoll/templates/vote-hpa.yaml), so do not apply this one on top of Helm.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vote
+  namespace: livepoll
+  labels:
+    app: vote
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vote
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50   # % of the CPU *request* (100m), so 50m per pod on average
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60   # default is 300; shorter so the demo shows scale-down

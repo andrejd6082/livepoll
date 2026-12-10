@@ -8,7 +8,13 @@ options:
   b: Kubernetes
 
 vote:
-  replicas: 2
+  replicas: 2   # only used when autoscaling.enabled is false
+  autoscaling:  # HPA: it owns the replica count, so a helm upgrade does not reset it
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 50   # % of the CPU request below
+    scaleDownStabilizationSeconds: 60    # wait this long before removing pods
   image:
     repository: livepoll/vote
     tag: dev
