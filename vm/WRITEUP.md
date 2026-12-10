@@ -1,7 +1,4 @@
 # Draft text for the .docx: VM section, comparison section, and presentation
-
-Paste into the report and replace every `__` with a measured number from `vm/results/` and COMPARISON.md.
-
 ---
 
 ## X. Virtual machines (Vagrant + VMware Workstation)
@@ -61,19 +58,25 @@ deletes all votes, restores the dump and checks the vote count matches. With 10 
 *(table from COMPARISON.md with the measured numbers)*
 
 **Startup.** Creating the three VMs took 7.9 min the first time and 254 s on a restart. Docker Compose
-started the same application in __ s, and Kubernetes in __ s. A VM boots a whole operating system,
-while a container only starts a process on an already running kernel.
+built and started the same application in 49 s (10 s on a restart), and Kubernetes deployed it in 21 s
+(6.9 s to recreate all pods), once the 3-node cluster existed (76 s to create). A VM boots a whole
+operating system, while a container only starts a process on an already running kernel.
 
 **Resources.** The VMs reserve 3 GB of RAM no matter what the app needs and actually use 1181 MB
 (≈3.9 GB on the host), of which only about 300 MB is the application itself (node, gunicorn, worker,
 Redis, PostgreSQL). The rest is three copies of the Linux kernel,
-systemd, cron and so on. The five containers use __ MB in total. On disk the VMs take 3.0 GB (+2.3 GB box),
-compared with __ MB for the Docker images.
+systemd, cron and so on. The five containers use 136 MB in total, and the six Kubernetes pods 255 MB
+(two vote replicas), although the k3s nodes themselves add ≈1.7 GB for the control plane, Traefik and
+CoreDNS. On disk the VMs take 3.0 GB (+2.3 GB box), compared with ≈1.06 GB for the five Docker images,
+which Kubernetes reuses (+321 MB for the k3s node image).
 
 **Scaling and recovery.** Another vote instance on VMs means another VM (`vagrant up` of a new
-machine, ≈2.5 min) plus a load balancer that we would have to configure ourselves. In Docker it is
-`--scale`, and Kubernetes does it automatically with the HPA in __ s. All three restart a crashed
-process: systemd on the VMs, the restart policy in Docker, and the kubelet in Kubernetes.
+machine, ≈2.5 min) plus a load balancer that we would have to configure ourselves. Docker Compose hits the same wall:
+`--scale vote=2` fails because the vote container is bound to host port 8080, which only one container
+can own. Kubernetes added a third vote replica in 7.6 s, and the Service balanced traffic to it with no
+extra work. All three restart a crashed process: systemd on the VMs in 3.4 s, the restart policy in Docker
+in 2 s (but not after `docker kill`, which Docker treats as a deliberate stop), and Kubernetes replaced a
+deleted vote pod in 4 s while the second replica kept the page up.
 
 **Backup.** Both the VM and the Kubernetes setups use the same `pg_dump` policy, so we can compare them
 directly. On the VM it is a cron line next to the database, which is simple and transparent, but the dump
@@ -84,8 +87,11 @@ volume, keeps a history of jobs and retries automatically, but it is harder to i
 they are easy to understand for anyone who knows Linux administration. A snapshot also captures the entire
 machine state in one step.
 
-**Conclusion.** __ (for example: for a stateless, scalable app like LivePoll, containers start
-__× faster and use __× less RAM. VMs remain the right layer underneath, and in practice Kubernetes nodes are VMs.)
+**Conclusion.** For a stateless, scalable app like LivePoll, containers start about 10× faster on the first
+run (49 s vs 476 s) and 25× faster on a restart (10 s vs 254 s), and use about 9× less RAM (136 MB vs
+1181 MB inside the VMs, and ≈3.9 GB on the host). Kubernetes costs extra RAM for its own components but is
+the only option that scales and heals without manual work. VMs remain the right layer underneath: in
+practice Kubernetes nodes are VMs.
 
 ---
 
@@ -97,7 +103,7 @@ __× faster and use __× less RAM. VMs remain the right layer underneath, and in
 | 0:30 | Browser at 192.168.56.10:8080, vote, results page at :8081 | "The app is served from the web VM, and the hostname on the page proves it." |
 | 1:00 | `vagrant ssh web` → `systemctl status vote`, `journalctl -u vote -f` while voting | "Every service is a systemd unit. This is how VMs are administered." |
 | 1:30 | Snapshot demo: break vote → page fails → `vagrant snapshot restore` → page works | "Rollback of a whole machine in 59 seconds." |
-| 2:15 | COMPARISON.md table | "VMs vs containers: __ vs __ seconds to start, __ vs __ MB RAM, __ GB vs __ MB on disk." |
+| 2:15 | COMPARISON.md table | "VMs vs containers: 476 vs 49 seconds to start, 1181 vs 136 MB RAM, 3 GB vs 1 GB on disk." |
 | 2:50 | | "Hand-over to the next layer." |
 
 Tip: run `vagrant up` **before** the presentation and save the snapshot in advance. Do not run a first
