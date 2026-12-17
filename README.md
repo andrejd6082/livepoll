@@ -51,6 +51,50 @@ docker compose down -v            # stop and delete all votes
 
 To change the two options, edit `OPTION_A` and `OPTION_B` in `docker-compose.yml`.
 
+## Docker layer (Viktor)
+
+**Images.** `vote` and `worker` are multi-stage builds: stage 1 installs the Python packages into
+a virtualenv, stage 2 copies only that virtualenv onto `python:3.12-alpine`. `result` was already
+multi-stage. All three run as a non-root user.
+
+| Image | Before (single-stage, slim) | After (multi-stage, Alpine) |
+| --- | --- | --- |
+| vote | 229 MB | 110 MB |
+| worker | 240 MB | 116 MB |
+
+Measured with `docker image inspect` on a MacBook Air M3 (8 GB), Docker Desktop 4.95.0.
+Multi-stage on the same `slim` base saved nothing (234 MB / 244 MB); the gain comes from Alpine.
+
+**Healthchecks.** `vote` and `result` check their own `/healthz` (vote's also pings Redis).
+`docker compose ps` shows `(healthy)`, and `docker compose up --wait` returns only when the apps
+really answer.
+
+**Live results link.** The vote page links to the results page. If `RESULT_URL` is unset, the
+link uses the same host the voter opened, on port 8081: right for Compose (also from a phone over
+Wi-Fi) and the VMs. On Kubernetes set `RESULT_URL=http://result.localhost`.
+
+**QR codes** for the audience (needs `brew install qrencode`), run on the presentation Wi-Fi:
+
+```bash
+./scripts/make-qr.sh            # writes docs/qr/vote.png and docs/qr/result.png
+```
+
+**Demo commands:**
+
+```bash
+docker compose up -d --scale worker=3     # 3 workers share the Redis queue
+docker compose logs -f worker             # see which worker took each vote
+docker compose exec vote kill 1           # crash vote; restart policy brings it back (~1 s)
+docker compose ps                         # watch the restart and health status
+docker stats                              # RAM and CPU per container
+docker compose exec vote sh               # a shell inside the container (whoami -> nobody)
+```
+
+Use `kill 1` inside the container for the restart demo, not `docker kill`: Docker treats
+`docker kill` as a manual stop, and `restart: unless-stopped` does not bring it back.
+`--scale vote=2` fails on purpose: both copies would need host port 8080 (Kubernetes solves this
+with a Service).
+
 ## Repository layout
 
 ```

@@ -15,6 +15,7 @@
     .a { background: #2563eb; } .b { background: #db2777; }
     button.chosen { outline: 4px solid #facc15; }
     .thanks { color: #facc15; min-height: 1.5rem; }
+    a.results { display: inline-block; margin-top: .5rem; color: #93c5fd; font-size: 1.05rem; }
     footer { margin-top: 2rem; font-size: .8rem; color: #64748b; }
   </style>
 </head>
@@ -27,6 +28,7 @@
     <button class="b {% if vote == 'b' %}chosen{% endif %}" name="vote" value="b">{{ option_b }}</button>
   </form>
   <p class="thanks">{% if vote %}Vote counted. You can change it any time.{% endif %}</p>
+  <a class="results" href="{{ result_url }}">See live results &rarr;</a>
   <footer>Served by {{ hostname }}</footer>
 </main>
 </body>
