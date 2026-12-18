@@ -6,3 +6,6 @@ __pycache__/
 .DS_Store
 .vscode/
 *.log
+
+# QR codes contain the current Wi-Fi IP; regenerate with scripts/make-qr.sh
+docs/qr/

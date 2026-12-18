@@ -11,6 +11,15 @@ services:
       OPTION_A: Docker
       OPTION_B: Kubernetes
     depends_on: [redis]
+    # /healthz also pings Redis, so vote is "unhealthy" when it can't queue votes.
+    # The image has no curl, so Python's own urllib does the request.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      start_interval: 1s
+      retries: 3
     networks: [front, back]
     restart: unless-stopped
 
@@ -25,6 +34,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # node:alpine has BusyBox wget but no curl.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      start_interval: 1s
+      retries: 3
     networks: [front, back]
     restart: unless-stopped
 

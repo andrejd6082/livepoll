@@ -9,6 +9,10 @@ from redis import Redis
 OPTION_A = os.getenv("OPTION_A", "Docker")
 OPTION_B = os.getenv("OPTION_B", "Kubernetes")
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+# Where the "See live results" link points. Differs per environment
+# (Compose, Kubernetes, VMs), so it comes from the environment.
+# Unset: same host the voter used, port 8081 (works on a phone over Wi-Fi).
+RESULT_URL = os.getenv("RESULT_URL", "")
 HOSTNAME = socket.gethostname()  # shows which container/pod/VM served the page
 
 app = Flask(__name__)
@@ -25,9 +29,12 @@ def index():
         if vote in ("a", "b"):
             redis.rpush("votes", json.dumps({"voter_id": voter_id, "vote": vote}))
 
+    host = request.host.split(":")[0]
+    result_url = RESULT_URL or f"{request.scheme}://{host}:8081"
     resp = make_response(
         render_template("index.html", option_a=OPTION_A, option_b=OPTION_B,
-                        hostname=HOSTNAME, vote=vote)
+                        hostname=HOSTNAME, vote=vote,
+                        result_url=result_url)
     )
     resp.set_cookie("voter_id", voter_id, max_age=60 * 60 * 24)
     return resp
