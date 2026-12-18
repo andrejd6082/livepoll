@@ -10,7 +10,7 @@ data:
   REDIS_HOST: "redis"
   DB_HOST: "db"
   {{- if .Values.ingress.enabled }}
-  RESULT_URL: {{ printf "http://%s" .Values.ingress.resultHost | quote }}
+  RESULT_URL: "http://{{ .Values.ingress.resultHost }}{{ with .Values.ingress.externalPort }}:{{ . }}{{ end }}"
   {{- end }}
 {{- if not .Values.db.auth.existingSecret }}
 ---
