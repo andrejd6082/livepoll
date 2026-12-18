@@ -51,7 +51,11 @@ def main():
             )
             print(f"Processed vote for {data['vote']} from {data['voter_id']}", flush=True)
         except psycopg.OperationalError:
-            print("Lost connection to PostgreSQL, reconnecting", flush=True)
+            # The vote is already out of the queue but not saved: put it back at the
+            # front, so it is the next one processed and no vote is lost.
+            redis.lpush("votes", item[1])
+            print("Lost connection to PostgreSQL, vote put back, reconnecting", flush=True)
+            time.sleep(1)
             conn = connect_db()
 
 
