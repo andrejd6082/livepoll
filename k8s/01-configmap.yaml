@@ -11,3 +11,4 @@ data:
   OPTION_B: "Kubernetes"
   REDIS_HOST: "redis"   # name of the Redis Service
   DB_HOST: "db"         # name of the PostgreSQL Service
+  RESULT_URL: "http://result.localhost"   # "See live results" link; same host as in 30-ingress.yaml

@@ -9,6 +9,9 @@ data:
   OPTION_B: {{ .Values.options.b | quote }}
   REDIS_HOST: "redis"
   DB_HOST: "db"
+  {{- if .Values.ingress.enabled }}
+  RESULT_URL: {{ printf "http://%s" .Values.ingress.resultHost | quote }}
+  {{- end }}
 {{- if not .Values.db.auth.existingSecret }}
 ---
 apiVersion: v1

@@ -73,7 +73,7 @@ really answer.
 
 **Live results link.** The vote page links to the results page. If `RESULT_URL` is unset, the
 link uses the same host the voter opened, on port 8081: right for Compose (also from a phone over
-Wi-Fi) and the VMs. On Kubernetes set `RESULT_URL=http://result.localhost`.
+Wi-Fi) and the VMs. On Kubernetes the ConfigMap sets it to `http://result.localhost`.
 
 **QR codes** for the audience (needs `brew install qrencode`), run on the presentation Wi-Fi:
 
