@@ -40,7 +40,7 @@ Kubernetes = k3d 5.9.0 (k3s v1.35.5), 1 server + 2 agents, as in `k8s/README.md`
 | Runs as | `postgres` user, local socket, no password | separate pod, connects over the network with the Secret |
 | Storage | `/var/backups/livepoll` on the same VM disk | its own PersistentVolumeClaim (1 Gi) |
 | Retention | last 7 files | last 7 files |
-| Tested restore | `livepoll-backup-test`: 10 votes → DELETE → 0 → restore → 10, `RESTORE OK` (2026-12-09) | not tested in this run |
+| Tested restore | `livepoll-backup-test`: 10 votes → DELETE → 0 → restore → 10, `RESTORE OK` (2026-12-09) | 27 votes → DELETE → 0 → restore → 27 (2026-12-18) |
 | Restore | `sudo livepoll-restore` | `k8s/tools/restore-job.yaml` |
 | History / failures | `journalctl -t livepoll-backup` | `kubectl get jobs`, kept job history, `backoffLimit` retries |
 | Weak point | backup is on the same disk as the database: losing the VM loses both (fix: copy off the VM, or a snapshot) | PVC is on the same node in a single-node cluster |

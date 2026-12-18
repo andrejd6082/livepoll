@@ -77,6 +77,9 @@ ingress:
   className: traefik
   voteHost: vote.localhost
   resultHost: result.localhost
+  # Port the browser uses, only if it is not 80. Phones on the demo Wi-Fi reach the Mac
+  # on 8090, so there: --set ingress.externalPort=8090
+  externalPort: ""
 
 quota:
   enabled: true

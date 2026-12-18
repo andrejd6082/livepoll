@@ -1,0 +1,26 @@
+# Settings for the kube-prometheus-stack chart (Prometheus, Grafana, Alertmanager).
+# Install: see monitoring/README.md, section 6.
+
+# k3s runs these inside one process, so there is nothing separate to scrape.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    retention: 2d
+    # Pick up our own PodMonitor and PrometheusRule (monitoring/livepoll-monitoring.yaml).
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+
+grafana:
+  # Anyone who can reach Grafana may look, but not edit. It is only reachable through
+  # kubectl port-forward on the demo laptop.
+  grafana.ini:
+    auth.anonymous: { enabled: true, org_role: Viewer }
+  sidecar:
+    dashboards: { enabled: true, searchNamespace: ALL }

@@ -1,0 +1,30 @@
+# What Prometheus measures and warns about for LivePoll.
+# Traefik already counts every request per service, so the app needs no changes.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: traefik
+  namespace: monitoring
+spec:
+  namespaceSelector: { matchNames: [kube-system] }
+  selector:
+    matchLabels: { app.kubernetes.io/name: traefik }
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: livepoll
+  namespace: monitoring
+spec:
+  groups:
+    - name: livepoll
+      rules:
+        - alert: VoteTooFewPods
+          expr: kube_deployment_status_replicas_available{namespace="livepoll", deployment="vote"} < 2
+          for: 30s
+          labels: { severity: critical }
+          annotations:
+            summary: "vote has only {{ $value }} available pods (expected at least 2)"

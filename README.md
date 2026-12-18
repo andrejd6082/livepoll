@@ -107,11 +107,12 @@ docker-compose.yml
 .env.example
 ```
 
-Coming next, one folder per team member's layer:
+One folder per team member's layer:
 
 | Folder | Layer | Owner |
 | --- | --- | --- |
-| `vm/` | Vagrant + VirtualBox VMs | Andrej D. |
+| `vote/`, `result/`, `worker/` | Base app and Docker Compose | Andrej D. |
+| `vm/` | Vagrant VMs (VirtualBox or VMware) | Andrej Cvetkovski |
 | `docker-compose.yml`, Dockerfiles | Docker | Viktor Nikolovski |
 | `k8s/`, `helm/` | Kubernetes | Dimitar Klifov |
 | `monitoring/` | HPA, Prometheus, Grafana | Matej Bazerkovski |
