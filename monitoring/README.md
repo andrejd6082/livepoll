@@ -1,7 +1,7 @@
 # LivePoll scaling and monitoring
 
-Owner: Matej Bazerkovski. Autoscaling for `vote`, tested with load. Prometheus and Grafana
-come next. Run everything from the repo root, in PowerShell.
+Owner: Matej Bazerkovski. Autoscaling for `vote`, tested with load, plus Prometheus and Grafana
+(section 6). Run everything from the repo root, in PowerShell.
 
 | File | What it does |
 | --- | --- |
@@ -101,6 +101,37 @@ first upgrade before the demo, not during it.
 
 With plain manifests, `kubectl apply -f k8s/` can still set vote back to 2, because
 `20-vote.yaml` contains `replicas: 2`. The HPA scales it up again if there is load.
+
+## 6. Prometheus and Grafana
+
+| File | What it does |
+| --- | --- |
+| `prometheus-values.yaml` | Settings for the `kube-prometheus-stack` chart |
+| `livepoll-monitoring.yaml` | Reads Traefik's request counters; alert `VoteTooFewPods` (fewer than 2 vote pods for 30 s) |
+| `dashboard.json` | The LivePoll dashboard: replicas, requests per second, CPU and memory per pod, restarts, alerts |
+
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version 96.7.0 -n monitoring --create-namespace -f monitoring/prometheus-values.yaml
+kubectl apply -f monitoring/livepoll-monitoring.yaml
+kubectl create configmap livepoll-dashboard -n monitoring --from-file=livepoll.json=monitoring/dashboard.json
+kubectl label configmap livepoll-dashboard -n monitoring grafana_dashboard=1
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+```
+
+Open http://localhost:3000/d/livepoll (view only, no login). Requests are counted by Traefik, the
+ingress, so the app itself needed no changes.
+
+Tested on 18 December 2026 (MacBook, Apple M5): `hey -z 100s -c 50` sent 501,368 requests, all HTTP
+200, about 5,013 per second. vote grew from 2 to 10 ready pods within 60 s.
+
+**Alert demo:** let vote drop to 1 pod, wait until "Alerts firing" shows 1 (up to 2 minutes), then undo it.
+
+```bash
+kubectl patch hpa vote -n livepoll -p '{"spec":{"minReplicas":1}}'
+kubectl scale deploy vote -n livepoll --replicas=1
+kubectl patch hpa vote -n livepoll -p '{"spec":{"minReplicas":2}}'   # undo
+```
 
 ## Troubleshooting
 
