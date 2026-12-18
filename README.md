@@ -1,5 +1,7 @@
 # UACS LivePoll
 
+[![CI](https://github.com/andrejd6082/livepoll/actions/workflows/ci.yml/badge.svg)](https://github.com/andrejd6082/livepoll/actions/workflows/ci.yml)
+
 A real-time voting app, deployed three ways: on virtual machines, with Docker and on Kubernetes.
 Course project for *Introduction to Virtualization and Container Systems* (UACS, 2026/27).
 
@@ -69,7 +71,43 @@ Coming next, one folder per team member's layer:
 | `docker-compose.yml`, Dockerfiles | Docker | Viktor Nikolovski |
 | `k8s/`, `helm/` | Kubernetes | Dimitar Klifov |
 | `monitoring/` | HPA, Prometheus, Grafana | Matej Bazerkovski |
-| `.github/workflows/` | CI/CD | Andrej Cvetkovski |
+| `.github/workflows/`, `Makefile` | CI/CD | Viktor Nikolovski |
+
+## CI/CD (Viktor)
+
+Every pull request and every push to `main` runs [.github/workflows/ci.yml](.github/workflows/ci.yml):
+
+| Job | When | What it checks / does |
+| --- | --- | --- |
+| Lint and test | every PR and push | `flake8 vote worker`, `npm test` in `result/`, `helm lint helm/livepoll` |
+| Compose smoke test | every PR and push | builds the 3 images, `docker compose up --wait`, casts a vote and checks it reaches PostgreSQL |
+| Push to ghcr.io | push to `main` only, if both pass | builds amd64 + arm64 images and pushes `ghcr.io/andrejd6082/livepoll-<service>:<commit>` and `:latest` |
+
+Run the same checks locally before pushing:
+
+```bash
+flake8 vote worker                       # pip install flake8 / brew install flake8
+(cd result && npm install && npm test)
+helm lint helm/livepoll
+```
+
+**Deploy** (after a merge, on the laptop with the k3d cluster from `k8s/README.md`; GitHub cannot
+reach a cluster on a laptop, so this step is run by hand):
+
+```bash
+git checkout main && git pull
+make deploy              # waits until CI has pushed the images for this commit, then helm upgrade
+make status              # pods and the image each Deployment runs
+make rollback            # back to the previous Helm revision
+```
+
+The first time after CI has pushed, the repo owner must set the three `livepoll-*` packages to
+**Public** (GitHub profile, Packages, package settings), otherwise the cluster cannot pull them.
+
+**Zero-downtime demo:** change the vote button colour in `vote/templates/index.html`, open a PR,
+merge it, then run `./scripts/rollout-check.sh` in a second terminal while `make deploy` runs.
+It votes every 0.1 s and prints each new pod that answers; Ctrl+C shows how many votes failed
+(measured: 0 of 150 and 0 of 115). The `preStop` hook in the vote Deployment is what makes this 0.
 
 ## How we work
 

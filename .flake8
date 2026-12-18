@@ -1,0 +1,6 @@
+# flake8 settings for vote/ and worker/ (used by CI and by "flake8 vote worker" locally).
+# 100 instead of the default 79: a few existing lines are 80-91 characters and are
+# clearer on one line than wrapped.
+[flake8]
+max-line-length = 100
+exclude = __pycache__,.venv,venv
